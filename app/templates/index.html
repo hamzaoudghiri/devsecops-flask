@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block content %}
+<form method="get" action="/search">
+  <input name="q" placeholder="Rechercher une note par titre" value="{{ query }}">
+</form>
+
+<h2>Nouvelle note</h2>
+<form method="post" action="/notes">
+  <input name="title" placeholder="Titre" required>
+  <textarea name="content" placeholder="Contenu" rows="4" required></textarea>
+  <button type="submit">Ajouter</button>
+</form>
+
+<h2>Mes notes</h2>
+{% for note in notes %}
+<div class="note">
+  <strong>{{ note.title }}</strong>
+  {# VULN-02 : XSS stockee, le contenu est affiche sans echappement #}
+  <p>{{ note.content | safe }}</p>
+</div>
+{% else %}
+<p>Aucune note.</p>
+{% endfor %}
+{% endblock %}
