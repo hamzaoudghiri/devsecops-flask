@@ -85,6 +85,9 @@ def create_app(database_url=None, secret_key=None):
     url = database_url or os.environ.get("DATABASE_URL", "sqlite:///dev.db")
     engine = create_engine(url)
     metadata.create_all(engine)
+    # Avec gunicorn --preload, l'application est creee une seule fois avant la creation
+    # des workers : on ferme les connexions ouvertes pour ne pas les partager entre processus.
+    engine.dispose()
     app.extensions["engine"] = engine
 
     def current_user_id():
