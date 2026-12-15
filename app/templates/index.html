@@ -1,11 +1,12 @@
 {% extends "base.html" %}
 {% block content %}
-<form method="get" action="/search">
+<form method="get" action="{{ url_for('search') }}">
   <input name="q" placeholder="Rechercher une note par titre" value="{{ query }}">
 </form>
 
 <h2>Nouvelle note</h2>
-<form method="post" action="/notes">
+<form method="post" action="{{ url_for('create_note') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input name="title" placeholder="Titre" required>
   <textarea name="content" placeholder="Contenu" rows="4" required></textarea>
   <button type="submit">Ajouter</button>
@@ -15,8 +16,8 @@
 {% for note in notes %}
 <div class="note">
   <strong>{{ note.title }}</strong>
-  {# VULN-02 : XSS stockee, le contenu est affiche sans echappement #}
-  <p>{{ note.content | safe }}</p>
+  {# Correctif VULN-02 : echappement automatique de Jinja2 (plus de filtre safe) #}
+  <p>{{ note.content }}</p>
 </div>
 {% else %}
 <p>Aucune note.</p>
