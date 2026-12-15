@@ -1,0 +1,14 @@
+name: digests-temporaire
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  digests:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for i in python:3.12-slim postgres:16-alpine hadolint/hadolint:v2.12.0 ghcr.io/zaproxy/zaproxy:stable; do
+            d=$(docker buildx imagetools inspect "$i" --format '{{json .Manifest}}' | python3 -c 'import json,sys;print(json.load(sys.stdin)["digest"])')
+            echo "DIGEST $i $d"
+          done
