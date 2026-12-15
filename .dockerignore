@@ -1,0 +1,17 @@
+# Ne jamais envoyer dans le contexte de build : secrets, environnements locaux, historique
+.env
+.env.*
+!.env.example
+.git
+.github
+.venv
+__pycache__/
+*.pyc
+*.db
+.pytest_cache/
+.ruff_cache/
+tests/
+docs/
+deploy/
+scripts/
+*.sarif

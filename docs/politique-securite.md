@@ -21,6 +21,10 @@ et comment traiter une exception ou un faux positif.
 | SAST | Bandit | Code Python | Bloquant | Sévérité haute, confiance moyenne ou plus |
 | SCA | Trivy `fs` | `requirements.txt` | Bloquant | CVE `CRITICAL` ou `HIGH` avec correctif disponible |
 | Licences | Trivy `license` | Dépendances | Information | Aucun (revue manuelle) |
+| Dockerfile | Hadolint | `Dockerfile` | Bloquant | Tout avertissement |
+| Image | Trivy `image` | Image construite (OS + Python) | Bloquant | CVE `CRITICAL` ou `HIGH` avec correctif disponible |
+| SBOM | Syft | Image construite | Information | Aucun (inventaire CycloneDX et SPDX archivé) |
+| Signature | Cosign (keyless, Sigstore) | Image publiée sur GHCR | Bloquant au déploiement | Image non signée par le workflow `ci.yml` de `main` refusée par Kyverno |
 | Tests | pytest + ruff | Code source | Bloquant | Un test en échec, une erreur de lint |
 
 Le statut « mode actuel » est mis à jour à chaque phase du projet.
