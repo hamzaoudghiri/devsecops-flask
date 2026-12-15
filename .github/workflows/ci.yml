@@ -80,6 +80,11 @@ jobs:
         run: |
           bandit -r app run.py -f sarif -o bandit.sarif --exit-zero
           bandit -r app run.py -f txt -o bandit.txt --exit-zero
+      - name: Afficher les resultats dans le journal
+        if: always()
+        run: |
+          cat semgrep.txt bandit.txt
+          python3 .github/scripts/resume_sarif.py semgrep.sarif bandit.sarif >> "$GITHUB_STEP_SUMMARY"
       - name: Publier Semgrep dans l'onglet Security
         if: always()
         uses: github/codeql-action/upload-sarif@v4
@@ -122,6 +127,9 @@ jobs:
         run: ./trivy fs --scanners vuln --skip-dirs .venv --format table --output trivy-fs.txt . && cat trivy-fs.txt
       - name: Trivy (rapport SARIF)
         run: ./trivy fs --scanners vuln --skip-dirs .venv --format sarif --output trivy-fs.sarif .
+      - name: Resume dans la page du pipeline
+        if: always()
+        run: python3 .github/scripts/resume_sarif.py trivy-fs.sarif >> "$GITHUB_STEP_SUMMARY"
       - name: Licences des dependances
         run: ./trivy fs --scanners license --skip-dirs .venv --format table --output trivy-licences.txt . && cat trivy-licences.txt
       - name: Publier dans l'onglet Security
