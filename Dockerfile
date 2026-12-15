@@ -17,6 +17,13 @@ LABEL org.opencontainers.image.title="SecuNotes" \
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
+# Correctifs de securite Debian publies apres la construction de l'image de base
+# (sinon Trivy bloque sur les CVE hautes deja corrigees : glibc, OpenSSL, zstd...)
+# hadolint ignore=DL3005
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
+
 # Utilisateur systeme sans privileges, UID fixe (utile pour Kubernetes runAsUser)
 RUN useradd --system --no-log-init --uid 10001 --no-create-home --shell /usr/sbin/nologin appuser
 
