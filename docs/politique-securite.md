@@ -17,9 +17,9 @@ et comment traiter une exception ou un faux positif.
 |---|---|---|---|---|
 | Poste développeur | pre-commit + Gitleaks | Fichiers du commit | Bloquant | Tout secret détecté |
 | Secrets | Gitleaks | Historique Git complet | Bloquant | Tout secret détecté |
-| SAST | Semgrep (`p/python`, `p/flask`) | Code source | Audit | Sévérité `ERROR` (phase 2b) |
-| SAST | Bandit | Code Python | Audit | Sévérité haute, confiance moyenne ou plus (phase 2b) |
-| SCA | Trivy `fs` | `requirements.txt` | Audit | CVE `CRITICAL` ou `HIGH` avec correctif disponible (phase 2b) |
+| SAST | Semgrep (`p/python`, `p/flask`) | Code source | Bloquant | Règles de sévérité `ERROR` |
+| SAST | Bandit | Code Python | Bloquant | Sévérité haute, confiance moyenne ou plus |
+| SCA | Trivy `fs` | `requirements.txt` | Bloquant | CVE `CRITICAL` ou `HIGH` avec correctif disponible |
 | Licences | Trivy `license` | Dépendances | Information | Aucun (revue manuelle) |
 | Tests | pytest + ruff | Code source | Bloquant | Un test en échec, une erreur de lint |
 
