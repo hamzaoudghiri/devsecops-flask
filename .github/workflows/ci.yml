@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+env:
+  GITLEAKS_VERSION: "8.30.1"
+  TRIVY_VERSION: "0.77.0"
+
 jobs:
   lint-test:
     name: Lint et tests
@@ -26,9 +30,119 @@ jobs:
       - name: Tests (pytest)
         run: pytest -v
 
+  # Secrets : bloquant des le depart. Un secret publie n'est jamais acceptable.
+  secrets:
+    name: Secrets (Gitleaks)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # tout l'historique Git est analyse
+      - name: Installer Gitleaks
+        run: |
+          curl -sSfL -o gitleaks.tar.gz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          tar -xzf gitleaks.tar.gz gitleaks
+          ./gitleaks version
+      - name: Analyse des secrets (historique complet)
+        run: ./gitleaks git . --redact --report-format sarif --report-path gitleaks.sarif
+      - name: Publier les resultats dans l'onglet Security
+        if: always()
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: gitleaks.sarif
+          category: gitleaks
+
+  # SAST : mode audit (phase 2). Les resultats sont publies mais ne bloquent pas encore.
+  sast:
+    name: SAST (Semgrep + Bandit)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Installer Semgrep et Bandit
+        run: pip install semgrep "bandit[sarif]"
+      - name: Semgrep (regles Python et Flask)
+        run: |
+          semgrep scan --config p/python --config p/flask --metrics=off \
+            --sarif --output semgrep.sarif
+          semgrep scan --config p/python --config p/flask --metrics=off \
+            --text --output semgrep.txt
+      - name: Bandit
+        run: |
+          bandit -r app run.py -f sarif -o bandit.sarif --exit-zero
+          bandit -r app run.py -f txt -o bandit.txt --exit-zero
+      - name: Publier Semgrep dans l'onglet Security
+        if: always()
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep
+      - name: Publier Bandit dans l'onglet Security
+        if: always()
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: bandit.sarif
+          category: bandit
+      - name: Conserver les rapports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapports-sast
+          path: |
+            semgrep.sarif
+            semgrep.txt
+            bandit.sarif
+            bandit.txt
+
+  # SCA : mode audit (phase 2). Vulnerabilites connues (CVE) dans les dependances.
+  sca:
+    name: SCA (Trivy dependances)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer Trivy
+        run: |
+          curl -sSfL -o trivy.tar.gz \
+            "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          tar -xzf trivy.tar.gz trivy
+          ./trivy --version
+      - name: Trivy (tableau lisible dans le journal)
+        run: ./trivy fs --scanners vuln --skip-dirs .venv --format table --output trivy-fs.txt . && cat trivy-fs.txt
+      - name: Trivy (rapport SARIF)
+        run: ./trivy fs --scanners vuln --skip-dirs .venv --format sarif --output trivy-fs.sarif .
+      - name: Licences des dependances
+        run: ./trivy fs --scanners license --skip-dirs .venv --format table --output trivy-licences.txt . && cat trivy-licences.txt
+      - name: Publier dans l'onglet Security
+        if: always()
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: trivy-fs.sarif
+          category: trivy-dependances
+      - name: Conserver les rapports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapports-sca
+          path: |
+            trivy-fs.txt
+            trivy-fs.sarif
+            trivy-licences.txt
+
   build:
     name: Build et publication de l'image
-    needs: lint-test
+    needs: [lint-test, secrets, sast, sca]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
