@@ -1,0 +1,26 @@
+# Image de l'application. Le tag est fourni par Argo CD (SHA du commit de main).
+image:
+  repository: ghcr.io/hamzaoudghiri/devsecops-flask
+  tag: ""
+  pullPolicy: Always
+
+replicaCount: 1
+
+# Secret Kubernetes cree par Terraform (jamais stocke dans Git).
+# Cles attendues : SECRET_KEY, POSTGRES_PASSWORD, DATABASE_URL
+existingSecret: secunotes-secrets
+
+app:
+  port: 8000
+  resources:
+    requests: { cpu: 50m, memory: 96Mi }
+    limits: { cpu: 500m, memory: 256Mi }
+
+postgres:
+  image: postgres:16-alpine
+  user: secunotes
+  database: secunotes
+  storage: 1Gi
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { cpu: 500m, memory: 512Mi }

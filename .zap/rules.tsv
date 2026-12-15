@@ -1,0 +1,23 @@
+# Regles de la porte qualite DAST (OWASP ZAP). FAIL = bloquant, WARN = signale, IGNORE = exception justifiee.
+10010	FAIL	Cookie sans attribut HttpOnly
+10011	IGNORE	Cookie sans attribut Secure : preproduction en HTTP, Secure active en production (SESSION_COOKIE_SECURE=1)
+10054	FAIL	Cookie sans attribut SameSite
+10020	FAIL	En-tete anti-clickjacking absent
+10021	FAIL	En-tete X-Content-Type-Options absent
+10038	FAIL	En-tete Content-Security-Policy absent
+10202	FAIL	Absence de jetons anti-CSRF
+40012	FAIL	XSS reflechie
+40014	FAIL	XSS stockee
+40016	FAIL	XSS stockee (pages de prerequis)
+40017	FAIL	XSS stockee (pages de sortie)
+40018	FAIL	Injection SQL
+40019	FAIL	Injection SQL MySQL
+40020	FAIL	Injection SQL Hypersonic
+40021	FAIL	Injection SQL Oracle
+40022	FAIL	Injection SQL PostgreSQL
+40024	FAIL	Injection SQL SQLite
+40046	FAIL	SSRF
+90019	FAIL	Injection de code cote serveur
+90020	FAIL	Injection de commande systeme
+6	FAIL	Traversee de repertoire
+10035	IGNORE	HSTS : preproduction en HTTP, HSTS gere par le reverse proxy TLS en production

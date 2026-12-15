@@ -24,6 +24,9 @@ et comment traiter une exception ou un faux positif.
 | Dockerfile | Hadolint | `Dockerfile` | Bloquant | Tout avertissement |
 | Image | Trivy `image` | Image construite (OS + Python) | Bloquant | CVE `CRITICAL` ou `HIGH` avec correctif disponible |
 | SBOM | Syft | Image construite | Information | Aucun (inventaire CycloneDX et SPDX archivé) |
+| IaC | Helm lint, kubeconform, Terraform validate, Checkov | `deploy/` | Bloquant | Toute erreur de schéma ou tout contrôle Checkov en échec non justifié |
+| DAST | OWASP ZAP (scan complet authentifié) | Préproduction éphémère (Docker Compose) | Bloquant | Toute règle classée `FAIL` dans `.zap/rules.tsv` (injections, XSS, en-têtes, cookies, CSRF) |
+| Admission Kubernetes | Pod Security Standards `restricted` + Kyverno | Cluster k3d | Bloquant | Pod privilégié, image non signée, tag `latest`, registre non autorisé, absence de limites |
 | Signature | Cosign (keyless, Sigstore) | Image publiée sur GHCR | Bloquant au déploiement | Image non signée par le workflow `ci.yml` de `main` refusée par Kyverno |
 | Tests | pytest + ruff | Code source | Bloquant | Un test en échec, une erreur de lint |
 
@@ -66,7 +69,9 @@ Procédure :
    - Gitleaks : `.gitleaksignore` (empreinte de la détection) ;
    - Semgrep : commentaire `# nosemgrep: <id-de-la-regle>` sur la ligne ;
    - Bandit : commentaire `# nosec <code>` sur la ligne ;
-   - Trivy : `.trivyignore` (identifiant CVE).
+   - Trivy : `.trivyignore` (identifiant CVE) ;
+   - Checkov : annotation `checkov.io/skipN: <ID>=<raison>` sur la ressource ;
+   - ZAP : ligne `IGNORE` avec la raison dans `.zap/rules.tsv`.
 2. Écrire en commentaire, à côté de l'exception : la raison, la date et une date de réexamen (90 jours maximum).
 3. Faire valider l'exception dans une pull request dédiée.
 

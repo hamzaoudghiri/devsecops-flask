@@ -61,11 +61,20 @@ SECURITY_HEADERS = {
 }
 
 
+def lire_secret(nom):
+    """Lit un secret depuis un fichier (NOM_FILE, Kubernetes) ou une variable (NOM)."""
+    chemin = os.environ.get(f"{nom}_FILE")
+    if chemin:
+        with open(chemin, encoding="utf-8") as f:
+            return f.read().strip()
+    return os.environ.get(nom)
+
+
 def create_app(database_url=None, secret_key=None):
     app = Flask(__name__)
 
     # Correctif VULN-07 : aucune cle par defaut, la cle doit etre fournie
-    app.secret_key = secret_key or os.environ.get("SECRET_KEY")
+    app.secret_key = secret_key or lire_secret("SECRET_KEY")
     if not app.secret_key:
         raise RuntimeError("La variable d'environnement SECRET_KEY est obligatoire.")
 
@@ -82,7 +91,7 @@ def create_app(database_url=None, secret_key=None):
         if h.strip()
     }
 
-    url = database_url or os.environ.get("DATABASE_URL", "sqlite:///dev.db")
+    url = database_url or lire_secret("DATABASE_URL") or "sqlite:///dev.db"
     engine = create_engine(url)
     metadata.create_all(engine)
     # Avec gunicorn --preload, l'application est creee une seule fois avant la creation

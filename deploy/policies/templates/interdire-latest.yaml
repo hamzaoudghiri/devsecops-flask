@@ -1,0 +1,24 @@
+# Le tag latest est interdit : chaque deploiement doit etre tracable a un commit.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: interdire-tag-latest
+  annotations:
+    policies.kyverno.io/title: Interdire le tag latest
+    policies.kyverno.io/severity: medium
+spec:
+  background: true
+  rules:
+    - name: pas-de-latest
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+              namespaces: ["{{ .Values.namespace }}"]
+      validate:
+        failureAction: Enforce
+        message: "Le tag latest est interdit, utilisez le SHA du commit."
+        pattern:
+          spec:
+            containers:
+              - image: "!*:latest"

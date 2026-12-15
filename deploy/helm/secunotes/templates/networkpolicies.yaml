@@ -1,0 +1,52 @@
+# Zero trust : tout le trafic entrant est refuse par defaut dans le namespace,
+# puis seuls les flux necessaires sont autorises.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: refus-par-defaut
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "secunotes.labels" . | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress"]
+---
+# La base n'accepte que l'application, sur le port 5432
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: db-depuis-app-uniquement
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "secunotes.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: secunotes-db
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: secunotes-app
+      ports:
+        - protocol: TCP
+          port: 5432
+---
+# L'application accepte le trafic HTTP sur le port 8000
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: app-http
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "secunotes.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: secunotes-app
+  policyTypes: ["Ingress"]
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 8000

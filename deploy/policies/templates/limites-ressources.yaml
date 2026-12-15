@@ -1,0 +1,27 @@
+# Chaque conteneur doit declarer des limites CPU et memoire (deni de service).
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: exiger-limites-ressources
+  annotations:
+    policies.kyverno.io/title: Exiger des limites de ressources
+    policies.kyverno.io/severity: medium
+spec:
+  background: true
+  rules:
+    - name: limites-cpu-memoire
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+              namespaces: ["{{ .Values.namespace }}"]
+      validate:
+        failureAction: Enforce
+        message: "Les limites CPU et memoire sont obligatoires."
+        pattern:
+          spec:
+            containers:
+              - resources:
+                  limits:
+                    memory: "?*"
+                    cpu: "?*"

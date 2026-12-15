@@ -1,0 +1,89 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: secunotes-db
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "secunotes.labels" . | nindent 4 }}
+    app.kubernetes.io/name: secunotes-db
+  annotations:
+    checkov.io/skip1: CKV_K8S_43=Image officielle figee par version, digest controle par Dependabot
+    checkov.io/skip2: CKV_K8S_40=UID 70 impose par l'image officielle postgres alpine
+spec:
+  serviceName: secunotes-db
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: secunotes-db
+  template:
+    metadata:
+      labels:
+        {{- include "secunotes.labels" . | nindent 8 }}
+        app.kubernetes.io/name: secunotes-db
+    spec:
+      serviceAccountName: secunotes
+      automountServiceAccountToken: false
+      securityContext:
+        {{- include "secunotes.podSecurity" . | nindent 8 }}
+        # UID/GID de l'utilisateur postgres dans l'image Alpine officielle
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+      containers:
+        - name: postgres
+          image: {{ .Values.postgres.image }}
+          imagePullPolicy: Always
+          securityContext:
+            {{- include "secunotes.containerSecurity" . | nindent 12 }}
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: {{ .Values.postgres.user }}
+            - name: POSTGRES_DB
+              value: {{ .Values.postgres.database }}
+            - name: POSTGRES_PASSWORD_FILE
+              value: /run/secrets/secunotes/POSTGRES_PASSWORD
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "{{ .Values.postgres.user }}", "-d", "{{ .Values.postgres.database }}"]
+            periodSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", "{{ .Values.postgres.user }}", "-d", "{{ .Values.postgres.database }}"]
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.postgres.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+            - name: run
+              mountPath: /var/run/postgresql
+            - name: tmp
+              mountPath: /tmp
+            - name: secrets
+              mountPath: /run/secrets/secunotes
+              readOnly: true
+      volumes:
+        - name: run
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+        - name: secrets
+          secret:
+            secretName: {{ .Values.existingSecret }}
+            defaultMode: 0400
+            items:
+              - { key: POSTGRES_PASSWORD, path: POSTGRES_PASSWORD }
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: {{ .Values.postgres.storage }}

@@ -1,0 +1,69 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: secunotes-app
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "secunotes.labels" . | nindent 4 }}
+    app.kubernetes.io/name: secunotes-app
+  annotations:
+    # Exception Checkov documentee : le tag (SHA du commit) est remplace par le digest
+    # au moment de l'admission par Kyverno (mutateDigest), apres verification de la signature.
+    checkov.io/skip1: CKV_K8S_43=Digest impose a l'admission par Kyverno (mutateDigest)
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: secunotes-app
+  template:
+    metadata:
+      labels:
+        {{- include "secunotes.labels" . | nindent 8 }}
+        app.kubernetes.io/name: secunotes-app
+    spec:
+      serviceAccountName: secunotes
+      automountServiceAccountToken: false
+      securityContext:
+        {{- include "secunotes.podSecurity" . | nindent 8 }}
+        runAsUser: 10001
+        runAsGroup: 10001
+      containers:
+        - name: app
+          image: "{{ .Values.image.repository }}:{{ required "image.tag est obligatoire" .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- include "secunotes.containerSecurity" . | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.app.port }}
+          # Les secrets sont montes en fichiers (jamais en variables d'environnement)
+          env:
+            - name: SECRET_KEY_FILE
+              value: /run/secrets/secunotes/SECRET_KEY
+            - name: DATABASE_URL_FILE
+              value: /run/secrets/secunotes/DATABASE_URL
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.app.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: secrets
+              mountPath: /run/secrets/secunotes
+              readOnly: true
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: secrets
+          secret:
+            secretName: {{ .Values.existingSecret }}
+            defaultMode: 0400
+            items:
+              - { key: SECRET_KEY, path: SECRET_KEY }
+              - { key: DATABASE_URL, path: DATABASE_URL }

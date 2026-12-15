@@ -1,0 +1,32 @@
+# Seules les images signees par le pipeline de main (Cosign keyless) sont admises.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: verifier-signature-image
+  annotations:
+    policies.kyverno.io/title: Verifier la signature Cosign de l'image applicative
+    policies.kyverno.io/severity: high
+spec:
+  background: false
+  webhookTimeoutSeconds: 30
+  rules:
+    - name: signature-cosign-keyless
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+              namespaces: ["{{ .Values.namespace }}"]
+      verifyImages:
+        - imageReferences:
+            - "{{ .Values.image }}*"
+          failureAction: Enforce
+          mutateDigest: true
+          verifyDigest: true
+          required: true
+          attestors:
+            - entries:
+                - keyless:
+                    subject: "{{ .Values.signer.subject }}"
+                    issuer: "{{ .Values.signer.issuer }}"
+                    rekor:
+                      url: https://rekor.sigstore.dev

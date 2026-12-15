@@ -222,3 +222,13 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 dev.db
+
+# Terraform : l'etat contient des secrets, il ne doit jamais etre versionne
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+# Rapports locaux
+*.sarif
+zap-rapport.*
