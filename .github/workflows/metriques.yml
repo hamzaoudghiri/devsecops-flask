@@ -1,0 +1,29 @@
+# Calcul hebdomadaire des metriques DevSecOps (duree du pipeline, vulnerabilites, MTTR)
+name: Metriques DevSecOps
+
+on:
+  schedule:
+    - cron: "41 7 * * 1" # chaque lundi
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read          # lire les executions du pipeline
+  security-events: read  # lire les alertes Code scanning
+
+jobs:
+  metriques:
+    name: Calcul des metriques
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Calculer
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/metriques.py >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: metriques
+          path: metriques.json
