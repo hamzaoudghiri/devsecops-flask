@@ -56,9 +56,23 @@ SECURITY_HEADERS = {
     "Referrer-Policy": "no-referrer",
     "Permissions-Policy": "geolocation=(), camera=(), microphone=()",
     "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Embedder-Policy": "require-corp",
     "Cross-Origin-Resource-Policy": "same-origin",
     "Cache-Control": "no-store",
 }
+
+
+# Tailles maximales des saisies (alignees sur les colonnes de la base)
+LIMITES = {"username": 80, "password": 128, "title": 200, "content": 10_000}
+
+
+def saisie_valide(*champs):
+    """Verifie que les champs du formulaire sont presents et ne depassent pas leur taille."""
+    for champ in champs:
+        valeur = request.form.get(champ, "")
+        if not valeur or len(valeur) > LIMITES[champ]:
+            return False
+    return True
 
 
 def lire_secret(nom):
@@ -132,6 +146,9 @@ def create_app(database_url=None, secret_key=None):
     def register():
         error = None
         if request.method == "POST":
+            if not saisie_valide("username", "password"):
+                error = "Nom d'utilisateur ou mot de passe invalide (trop long ou vide)."
+                return render_template("login.html", mode="register", error=error), 400
             username = request.form["username"]
             password = request.form["password"]
             with engine.begin() as conn:
@@ -155,6 +172,10 @@ def create_app(database_url=None, secret_key=None):
     def login():
         error = None
         if request.method == "POST":
+            if not saisie_valide("username", "password"):
+                return render_template(
+                    "login.html", mode="login", error="Identifiants invalides."
+                ), 400
             username = request.form["username"]
             password = request.form["password"]
             with engine.connect() as conn:
@@ -192,6 +213,8 @@ def create_app(database_url=None, secret_key=None):
         uid = current_user_id()
         if uid is None:
             return redirect(url_for("login"))
+        if not saisie_valide("title", "content"):
+            abort(400, description="Titre ou contenu invalide (vide ou trop long).")
         with engine.begin() as conn:
             conn.execute(
                 insert(notes).values(

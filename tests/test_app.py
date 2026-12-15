@@ -154,3 +154,12 @@ def test_secrets_lus_depuis_des_fichiers(tmp_path, monkeypatch):
     monkeypatch.setenv("SECRET_KEY_FILE", str(cle))
     app = create_app(database_url=f"sqlite:///{tmp_path / 'f.db'}")
     assert app.secret_key == "cle-depuis-fichier"
+
+
+def test_saisies_trop_longues_refusees_proprement(client):
+    """Bug trouve par le DAST (ZAP) : une saisie trop longue provoquait une erreur 500."""
+    resp = post(client, "/register", {"username": "a" * 5000, "password": "x"})
+    assert resp.status_code == 400
+    register_and_login(client)
+    resp = post(client, "/notes", {"title": "t" * 5000, "content": "x"}, page="/")
+    assert resp.status_code == 400
