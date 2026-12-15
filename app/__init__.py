@@ -218,14 +218,12 @@ def create_app(database_url=None, secret_key=None):
         if current_user_id() is None:
             return jsonify(error="authentification requise"), 401
         target = urlparse(request.args.get("url", ""))
-        # Correctif VULN-05 : HTTPS uniquement, domaine sur liste blanche,
-        # pas de redirection (qui permettrait de sortir de la liste blanche)
-        if target.scheme != "https" or (target.hostname or "") not in allowed_hosts:
+        # Correctif VULN-05 : HTTPS uniquement, domaine pris dans la liste blanche
+        # (jamais la saisie elle-meme), page d'accueil seulement, sans redirection
+        host = next((h for h in allowed_hosts if h == (target.hostname or "")), None)
+        if target.scheme != "https" or host is None:
             return jsonify(error="URL non autorisee"), 400
-        safe_url = f"https://{target.hostname}{target.path or '/'}"
-        # Exception documentee (docs/politique-securite.md) : l'URL est reconstruite
-        # a partir d'un domaine de la liste blanche, l'alerte SSRF est un faux positif.
-        resp = requests.get(safe_url, timeout=5, allow_redirects=False)  # nosemgrep
+        resp = requests.get(f"https://{host}/", timeout=5, allow_redirects=False)
         return jsonify(status=resp.status_code, extrait=resp.text[:500])
 
     return app
