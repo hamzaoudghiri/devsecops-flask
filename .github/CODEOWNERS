@@ -1,0 +1,7 @@
+# Proprietaires du code : toute modification de ces chemins doit etre relue par eux.
+*                       @hamzaoudghiri
+# Fichiers sensibles de la chaine CI/CD et du deploiement
+/.github/               @hamzaoudghiri
+/deploy/                @hamzaoudghiri
+/Dockerfile             @hamzaoudghiri
+/requirements*.txt      @hamzaoudghiri
