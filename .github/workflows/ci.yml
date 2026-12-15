@@ -56,7 +56,7 @@ jobs:
           sarif_file: gitleaks.sarif
           category: gitleaks
 
-  # SAST : mode audit (phase 2). Les resultats sont publies mais ne bloquent pas encore.
+  # SAST : mode bloquant sur les severites hautes (phase 2b).
   sast:
     name: SAST (Semgrep + Bandit)
     runs-on: ubuntu-latest
@@ -85,6 +85,12 @@ jobs:
         run: |
           cat semgrep.txt bandit.txt
           python3 .github/scripts/resume_sarif.py semgrep.sarif bandit.sarif >> "$GITHUB_STEP_SUMMARY"
+      - name: Porte qualite SAST (bloquant)
+        run: |
+          echo "Semgrep : blocage sur les regles de severite ERROR"
+          semgrep scan --config p/python --config p/flask --metrics=off --severity ERROR --error
+          echo "Bandit : blocage sur severite haute, confiance moyenne ou plus"
+          bandit -r app run.py --severity-level high --confidence-level medium
       - name: Publier Semgrep dans l'onglet Security
         if: always()
         uses: github/codeql-action/upload-sarif@v4
@@ -108,7 +114,7 @@ jobs:
             bandit.sarif
             bandit.txt
 
-  # SCA : mode audit (phase 2). Vulnerabilites connues (CVE) dans les dependances.
+  # SCA : mode bloquant sur les CVE critiques et hautes ayant un correctif (phase 2b).
   sca:
     name: SCA (Trivy dependances)
     runs-on: ubuntu-latest
@@ -132,6 +138,8 @@ jobs:
         run: python3 .github/scripts/resume_sarif.py trivy-fs.sarif >> "$GITHUB_STEP_SUMMARY"
       - name: Licences des dependances
         run: ./trivy fs --scanners license --skip-dirs .venv --format table --output trivy-licences.txt . && cat trivy-licences.txt
+      - name: Porte qualite SCA (bloquant)
+        run: ./trivy fs --scanners vuln --skip-dirs .venv --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 .
       - name: Publier dans l'onglet Security
         if: always()
         uses: github/codeql-action/upload-sarif@v4
