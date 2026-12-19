@@ -56,16 +56,39 @@ SECURITY_HEADERS = {
     "Referrer-Policy": "no-referrer",
     "Permissions-Policy": "geolocation=(), camera=(), microphone=()",
     "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Embedder-Policy": "require-corp",
     "Cross-Origin-Resource-Policy": "same-origin",
     "Cache-Control": "no-store",
 }
+
+
+# Tailles maximales des saisies (alignees sur les colonnes de la base)
+LIMITES = {"username": 80, "password": 128, "title": 200, "content": 10_000}
+
+
+def saisie_valide(*champs):
+    """Verifie que les champs du formulaire sont presents et ne depassent pas leur taille."""
+    for champ in champs:
+        valeur = request.form.get(champ, "")
+        if not valeur or len(valeur) > LIMITES[champ]:
+            return False
+    return True
+
+
+def lire_secret(nom):
+    """Lit un secret depuis un fichier (NOM_FILE, Kubernetes) ou une variable (NOM)."""
+    chemin = os.environ.get(f"{nom}_FILE")
+    if chemin:
+        with open(chemin, encoding="utf-8") as f:
+            return f.read().strip()
+    return os.environ.get(nom)
 
 
 def create_app(database_url=None, secret_key=None):
     app = Flask(__name__)
 
     # Correctif VULN-07 : aucune cle par defaut, la cle doit etre fournie
-    app.secret_key = secret_key or os.environ.get("SECRET_KEY")
+    app.secret_key = secret_key or lire_secret("SECRET_KEY")
     if not app.secret_key:
         raise RuntimeError("La variable d'environnement SECRET_KEY est obligatoire.")
 
@@ -82,7 +105,7 @@ def create_app(database_url=None, secret_key=None):
         if h.strip()
     }
 
-    url = database_url or os.environ.get("DATABASE_URL", "sqlite:///dev.db")
+    url = database_url or lire_secret("DATABASE_URL") or "sqlite:///dev.db"
     engine = create_engine(url)
     metadata.create_all(engine)
     # Avec gunicorn --preload, l'application est creee une seule fois avant la creation
@@ -123,6 +146,9 @@ def create_app(database_url=None, secret_key=None):
     def register():
         error = None
         if request.method == "POST":
+            if not saisie_valide("username", "password"):
+                error = "Nom d'utilisateur ou mot de passe invalide (trop long ou vide)."
+                return render_template("login.html", mode="register", error=error), 400
             username = request.form["username"]
             password = request.form["password"]
             with engine.begin() as conn:
@@ -146,6 +172,10 @@ def create_app(database_url=None, secret_key=None):
     def login():
         error = None
         if request.method == "POST":
+            if not saisie_valide("username", "password"):
+                return render_template(
+                    "login.html", mode="login", error="Identifiants invalides."
+                ), 400
             username = request.form["username"]
             password = request.form["password"]
             with engine.connect() as conn:
@@ -183,6 +213,8 @@ def create_app(database_url=None, secret_key=None):
         uid = current_user_id()
         if uid is None:
             return redirect(url_for("login"))
+        if not saisie_valide("title", "content"):
+            abort(400, description="Titre ou contenu invalide (vide ou trop long).")
         with engine.begin() as conn:
             conn.execute(
                 insert(notes).values(

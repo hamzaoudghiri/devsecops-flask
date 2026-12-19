@@ -1,0 +1,7 @@
+namespace: secunotes
+image: ghcr.io/hamzaoudghiri/devsecops-flask
+# Identite OIDC attendue dans le certificat de signature Cosign :
+# seul le workflow ci.yml execute sur la branche main peut produire une image deployable.
+signer:
+  subject: https://github.com/hamzaoudghiri/devsecops-flask/.github/workflows/ci.yml@refs/heads/main
+  issuer: https://token.actions.githubusercontent.com

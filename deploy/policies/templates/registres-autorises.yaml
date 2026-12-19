@@ -1,0 +1,24 @@
+# Seules les images de GHCR (application) et l'image officielle PostgreSQL sont admises.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: registres-autorises
+  annotations:
+    policies.kyverno.io/title: Limiter les images aux registres de confiance
+    policies.kyverno.io/severity: medium
+spec:
+  background: true
+  rules:
+    - name: images-de-confiance
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+              namespaces: ["{{ .Values.namespace }}"]
+      validate:
+        failureAction: Enforce
+        message: "Image non autorisee : seules {{ .Values.image }} et postgres:16-alpine sont permises."
+        pattern:
+          spec:
+            containers:
+              - image: "{{ .Values.image }}* | postgres:16-alpine*"

@@ -13,6 +13,7 @@ env:
   GITLEAKS_VERSION: "8.30.1"
   TRIVY_VERSION: "0.77.0"
   SYFT_VERSION: "1.57.2"
+  KUBECONFORM_VERSION: "0.6.7"
 
 jobs:
   lint-test:
@@ -166,10 +167,118 @@ jobs:
       - name: Hadolint
         run: docker run --rm -i hadolint/hadolint:v2.12.0 hadolint --failure-threshold warning - < Dockerfile
 
+  # Phase 4 : analyse de l'infrastructure as code (Helm, Kyverno, Terraform)
+  iac:
+    name: IaC (Helm, Terraform, Checkov)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - uses: hashicorp/setup-terraform@v3
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Helm lint et rendu des manifestes
+        run: |
+          helm lint deploy/helm/secunotes --set image.tag=ci
+          helm lint deploy/policies
+          mkdir -p rendu
+          helm template secunotes deploy/helm/secunotes --namespace secunotes --set image.tag=ci > rendu/secunotes.yaml
+          helm template politiques deploy/policies > rendu/politiques.yaml
+
+      - name: Validation des schemas Kubernetes (kubeconform)
+        run: |
+          curl -sSfL "https://github.com/yannh/kubeconform/releases/download/v${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" | tar -xz kubeconform
+          ./kubeconform -strict -summary \
+            -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            rendu/secunotes.yaml rendu/politiques.yaml
+
+      - name: Terraform fmt et validate
+        working-directory: deploy/terraform
+        run: |
+          terraform fmt -check -recursive
+          terraform init -backend=false -input=false
+          terraform validate
+
+      - name: Checkov (bloquant)
+        run: |
+          pip install checkov
+          checkov -f rendu/secunotes.yaml --framework kubernetes --compact
+          checkov -d deploy/terraform --framework terraform --compact
+
+      - name: Checkov (rapport SARIF)
+        if: always()
+        run: |
+          checkov -f rendu/secunotes.yaml -d deploy/terraform --framework kubernetes terraform \
+            --soft-fail -o sarif --output-file-path checkov
+      - name: Publier dans l'onglet Security
+        if: always()
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: checkov/results_sarif.sarif
+          category: checkov
+
+  # Phase 4 : DAST sur une preproduction ephemere (application reelle + PostgreSQL)
+  dast:
+    name: DAST (OWASP ZAP)
+    needs: [lint-test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Demarrer la preproduction (Docker Compose)
+        run: |
+          {
+            echo "POSTGRES_USER=secunotes"
+            echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)"
+            echo "POSTGRES_DB=secunotes"
+            echo "SECRET_KEY=$(openssl rand -hex 32)"
+          } > .env
+          docker compose up -d --build --wait --wait-timeout 240
+          curl -fsS http://127.0.0.1:8000/health
+
+      - name: Ouvrir une session de test (scan authentifie)
+        run: bash .zap/preparer-session.sh
+
+      - name: Scan ZAP complet (passif + actif)
+        run: |
+          mkdir -p zap && chmod 777 zap && cp .zap/rules.tsv zap/
+          docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy:stable zap-full-scan.py \
+            -t http://127.0.0.1:8000 -c rules.tsv -I -m 2 \
+            -r zap-rapport.html -J zap-rapport.json -w zap-rapport.md \
+            -z "-config replacer.full_list(0).description=session \
+                -config replacer.full_list(0).enabled=true \
+                -config replacer.full_list(0).matchtype=REQ_HEADER \
+                -config replacer.full_list(0).matchstr=Cookie \
+                -config replacer.full_list(0).regex=false \
+                -config replacer.full_list(0).replacement=session=${ZAP_SESSION}"
+
+      - name: Resume du scan
+        if: always()
+        run: |
+          if [ -f zap/zap-rapport.md ]; then cat zap/zap-rapport.md >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Journaux de l'application
+        if: failure()
+        run: docker compose logs --no-color | tail -n 200
+
+      - name: Conserver le rapport DAST
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-dast
+          path: zap/
+
   # Phase 3 : construction, scan, SBOM, puis publication et signature (sur main uniquement)
   image:
     name: Image (build, scan, SBOM, signature)
-    needs: [lint-test, secrets, sast, sca, dockerfile]
+    needs: [lint-test, secrets, sast, sca, dockerfile, iac, dast]
     runs-on: ubuntu-latest
     permissions:
       contents: read
