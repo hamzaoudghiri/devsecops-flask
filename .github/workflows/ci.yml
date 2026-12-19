@@ -226,7 +226,6 @@ jobs:
   # Phase 4 : DAST sur une preproduction ephemere (application reelle + PostgreSQL)
   dast:
     name: DAST (OWASP ZAP)
-    needs: [lint-test]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

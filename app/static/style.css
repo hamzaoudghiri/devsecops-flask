@@ -1,6 +1,0 @@
-body { font-family: sans-serif; max-width: 720px; margin: 40px auto; background: #f7f3ec; color: #3b2f2a; }
-.note { background: #fff; border: 1px solid #e0d6c8; border-radius: 6px; padding: 12px; margin: 10px 0; }
-input, textarea { width: 100%; padding: 8px; margin: 4px 0 10px; box-sizing: border-box; }
-button { background: #8a5a3c; color: #fff; border: 0; padding: 8px 16px; border-radius: 4px; cursor: pointer; }
-.error { color: #b3261e; }
-nav { margin-bottom: 20px; }
