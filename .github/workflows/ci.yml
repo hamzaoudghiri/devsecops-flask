@@ -243,6 +243,8 @@ jobs:
   dast:
     name: DAST (OWASP ZAP)
     needs: [lint-test]
+    # Sur main, le code a deja passe le DAST dans sa pull request (branche a jour exigee)
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -269,7 +271,7 @@ jobs:
           docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" \
             ghcr.io/zaproxy/zaproxy:stable@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c zap-full-scan.py \
             -t http://127.0.0.1:8000 -c rules.tsv -I -m 2 \
-            -r zap-rapport.html -J zap-rapport.json -w zap-rapport.md \
+            -r zap-rapport.html -J zap-rapport.json -w zap-rapport.md -x zap-rapport.xml \
             -z "-config replacer.full_list(0).description=session \
                 -config replacer.full_list(0).enabled=true \
                 -config replacer.full_list(0).matchtype=REQ_HEADER \
@@ -297,6 +299,13 @@ jobs:
   image:
     name: Image (build, scan, SBOM, signature)
     needs: [lint-test, secrets, sast, sca, dockerfile, iac, dast]
+    # Le DAST est saute sur main : l'image se construit si tous les autres controles sont verts
+    if: >-
+      ${{ !cancelled()
+      && needs.lint-test.result == 'success' && needs.secrets.result == 'success'
+      && needs.sast.result == 'success' && needs.sca.result == 'success'
+      && needs.dockerfile.result == 'success' && needs.iac.result == 'success'
+      && contains(fromJSON('["success", "skipped"]'), needs.dast.result) }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -411,3 +420,26 @@ jobs:
             --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/ci.yml@refs/heads/main" \
             --certificate-oidc-issuer "https://token.actions.githubusercontent.com" > /dev/null
           echo "Signature verifiee pour ${IMAGE}@${DIGEST}"
+
+  # Phase 6 : notification en cas d'echec (Telegram), si les secrets sont configures
+  notification:
+    name: Notification d'echec
+    needs: [lint-test, secrets, sast, sca, dockerfile, iac, dast, image]
+    if: failure()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Envoyer un message Telegram
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          URL_EXECUTION: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          BRANCHE: ${{ github.head_ref || github.ref_name }}
+        run: |
+          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
+            echo "Secrets Telegram non configures : notification ignoree."
+            exit 0
+          fi
+          curl -sS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+            --data-urlencode "text=Pipeline DevSecOps BLOQUE sur ${BRANCHE} : ${URL_EXECUTION}" > /dev/null
+          echo "Notification envoyee."
