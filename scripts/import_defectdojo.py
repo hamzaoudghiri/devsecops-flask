@@ -20,6 +20,7 @@ import pathlib
 import sys
 import urllib.request
 import uuid
+import xml.etree.ElementTree as ET  # nosec B405 - ecriture seulement, aucun XML lu
 from datetime import date
 
 # (motif de fichier, type de scan DefectDojo)
@@ -66,6 +67,45 @@ def requete(url, donnees=None, jeton=None, fichier=None, champs=None):
         return json.load(resp)
 
 
+def zap_json_vers_xml(dossier):
+    """Cree zap-rapport.xml a partir de zap-rapport.json s'il manque (anciennes executions).
+
+    Le rapport JSON « traditionnel » de ZAP a la meme structure que le rapport XML
+    attendu par l'analyseur « ZAP Scan » de DefectDojo.
+    """
+    for source in sorted(dossier.rglob("zap-rapport.json")):
+        cible = source.with_suffix(".xml")
+        if cible.exists():
+            continue
+        donnees = json.loads(source.read_text(encoding="utf-8"))
+        racine = ET.Element(
+            "OWASPZAPReport",
+            programName="ZAP",
+            version=str(donnees.get("@version", "")),
+            generated=str(donnees.get("@generated", "")),
+        )
+        for site in donnees.get("site", []):
+            noeud_site = ET.SubElement(
+                racine,
+                "site",
+                {cle[1:]: str(val) for cle, val in site.items() if cle.startswith("@")},
+            )
+            alertes = ET.SubElement(noeud_site, "alerts")
+            for alerte in site.get("alerts", []):
+                item = ET.SubElement(alertes, "alertitem")
+                for cle, val in alerte.items():
+                    if cle == "instances":
+                        instances = ET.SubElement(item, "instances")
+                        for inst in val:
+                            noeud = ET.SubElement(instances, "instance")
+                            for k, v in inst.items():
+                                ET.SubElement(noeud, k).text = str(v)
+                    else:
+                        ET.SubElement(item, cle).text = str(val)
+        ET.ElementTree(racine).write(cible, encoding="utf-8", xml_declaration=True)
+        print(f"Converti : {source} -> {cible}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("dossier", type=pathlib.Path)
@@ -87,6 +127,7 @@ def main():
         {"username": args.utilisateur, "password": mot_de_passe},
     )["token"]
 
+    zap_json_vers_xml(args.dossier)
     importes = 0
     for motif, type_scan in RAPPORTS:
         for fichier in sorted(args.dossier.rglob(motif)):
