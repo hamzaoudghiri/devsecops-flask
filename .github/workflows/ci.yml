@@ -107,7 +107,7 @@ jobs:
           category: bandit
       - name: Conserver les rapports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: rapports-sast
           path: |
@@ -150,7 +150,7 @@ jobs:
           category: trivy-dependances
       - name: Conserver les rapports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: rapports-sca
           path: |
@@ -270,7 +270,7 @@ jobs:
 
       - name: Conserver le rapport DAST
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: rapport-dast
           path: zap/
@@ -332,7 +332,7 @@ jobs:
 
       - name: Conserver les rapports et le SBOM
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: rapports-image
           path: |
