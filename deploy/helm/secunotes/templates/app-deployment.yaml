@@ -27,6 +27,8 @@ spec:
         {{- include "secunotes.podSecurity" . | nindent 8 }}
         runAsUser: 10001
         runAsGroup: 10001
+        # Les fichiers des volumes (secrets, /tmp) appartiennent au groupe de l'appli
+        fsGroup: 10001
       containers:
         - name: app
           image: "{{ .Values.image.repository }}:{{ required "image.tag est obligatoire" .Values.image.tag }}"
@@ -63,7 +65,8 @@ spec:
         - name: secrets
           secret:
             secretName: {{ .Values.existingSecret }}
-            defaultMode: 0400
+            # Lecture seule pour le proprietaire et le groupe de l'appli, rien pour les autres
+            defaultMode: 0440
             items:
               - { key: SECRET_KEY, path: SECRET_KEY }
               - { key: DATABASE_URL, path: DATABASE_URL }

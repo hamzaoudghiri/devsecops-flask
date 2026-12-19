@@ -6,6 +6,10 @@ metadata:
   annotations:
     policies.kyverno.io/title: Verifier la signature Cosign de l'image applicative
     policies.kyverno.io/severity: high
+    # Regle appliquee aux Pods seulement : sinon Kyverno genere aussi une regle pour les
+    # Deployments et remplace le tag par le digest dans l'objet gere par Argo CD,
+    # qui le voit alors comme "OutOfSync" en permanence (derive GitOps).
+    pod-policies.kyverno.io/autogen-controllers: none
 spec:
   background: false
   webhookTimeoutSeconds: 30
