@@ -1,13 +1,13 @@
 # syntax=docker/dockerfile:1
 
 # Etape 1 : installation des dependances dans un dossier isole
-FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS build
+FROM python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 AS build
 WORKDIR /src
 COPY requirements.txt .
 RUN pip install --no-cache-dir --require-hashes --prefix=/install -r requirements.txt
 
 # Etape 2 : image finale minimale, sans outils de build
-FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+FROM python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
 
 LABEL org.opencontainers.image.title="SecuNotes" \
       org.opencontainers.image.description="Application de demonstration du PFA DevSecOps" \

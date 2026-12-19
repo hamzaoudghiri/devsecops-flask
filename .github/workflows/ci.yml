@@ -317,8 +317,10 @@ jobs:
           context: .
           load: true
           tags: secunotes:ci
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # Pas de cache : la couche « apt-get upgrade » doit toujours recuperer
+          # les derniers correctifs de securite Debian
+          no-cache: true
+          pull: true
 
       - name: Installer Trivy et Syft
         run: |
@@ -382,7 +384,8 @@ jobs:
           tags: |
             ${{ env.IMAGE }}:${{ github.sha }}
             ${{ env.IMAGE }}:latest
-          cache-from: type=gha
+          no-cache: true
+          pull: true
 
       - name: Installer Cosign
         if: github.event_name == 'push'
