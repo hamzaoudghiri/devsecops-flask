@@ -23,6 +23,7 @@ from sqlalchemy import (
     create_engine,
     insert,
     select,
+    text,
 )
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -231,12 +232,13 @@ def create_app(database_url=None, secret_key=None):
         if uid is None:
             return redirect(url_for("login"))
         q = request.args.get("q", "")
-        # Correctif VULN-01 : requete parametree, la saisie n'est jamais concatenee
-        query = select(notes).where(
-            notes.c.user_id == uid, notes.c.title.contains(q, autoescape=True)
+        # DEMO : requete construite par concatenation (injection SQL)
+        sql = (
+            "SELECT id, user_id, title, content FROM notes "
+            f"WHERE user_id = {uid} AND title LIKE '%{q}%'"
         )
         with engine.connect() as conn:
-            rows = conn.execute(query).all()
+            rows = conn.execute(text(sql)).all()
         return render_template("index.html", notes=rows, query=q)
 
     @app.route("/api/notes")
